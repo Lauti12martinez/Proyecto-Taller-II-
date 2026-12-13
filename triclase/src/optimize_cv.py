@@ -22,10 +22,7 @@ CLASS_NAMES = {
     "triclase": ["Negativo (0)", "Neutral (1)", "Positivo (2)"],
     "biclase": ["Negativo (0)", "Positivo (1)"],
 }
-WEIGHT_OPTIONS = {
-    "triclase": [None, "balanced"],
-    "biclase": [None, "balanced"],
-}
+CLASS_WEIGHTS = [None, "balanced"]
 
 
 def load_train_test_texts(approach):
@@ -41,7 +38,7 @@ def load_train_test_texts(approach):
 
 def build_search_spaces(approach):
     # Define pipelines y grillas combinando BoW (CountVectorizer), TF-IDF y pesos de clase.
-    weights = WEIGHT_OPTIONS[approach]
+    weights = CLASS_WEIGHTS
     vec_grid = [
         {
             "vectorizer": [CountVectorizer()],
@@ -87,7 +84,12 @@ def build_search_spaces(approach):
                 ("clf", SGDClassifier(loss="log_loss", max_iter=1000, early_stopping=True, random_state=RANDOM_STATE)),
             ]),
             expand({
-                "clf__penalty": ["l1", "l2", "elasticnet"],
+                "clf__penalty": ["l1", "l2"],
+                "clf__alpha": [1e-6, 5e-6, 1e-5, 5e-5, 1e-4],
+                "clf__class_weight": weights,
+            })
+            + expand({
+                "clf__penalty": ["elasticnet"],
                 "clf__l1_ratio": [0.15, 0.5, 0.85],
                 "clf__alpha": [1e-6, 5e-6, 1e-5, 5e-5, 1e-4],
                 "clf__class_weight": weights,
@@ -176,7 +178,7 @@ def main():
 
     if args.only_plots:
         metrics_df = pd.read_csv(reports_dir / "metrics_opt.csv")
-        best_model = metrics_df.iloc[0]["model"]
+        best_model = metrics_df.loc[metrics_df["f1_macro"].idxmax(), "model"]
         best_pred = np.load(vectorized_dir / f"y_pred_opt_{best_model}.npy")
         save_plots(approach, best_model, best_pred, y_test, metrics_df, class_names, reports_dir)
         print(f"Graficos regenerados desde cache en {reports_dir / 'figures'}")
