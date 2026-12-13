@@ -1,5 +1,6 @@
-# entornos virtuales y configuracion de editor.
+# entornos virtuales, monitoreo de gradio y configuracion de editor.
 .venv/
+.gradio/
 .env
 .vscode/
 
