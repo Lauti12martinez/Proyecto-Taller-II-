@@ -54,9 +54,14 @@ Proyecto-Taller-II-/
 │       ├── vectorize.py            # Vectorización BoW, TF-IDF, GloVe y tokenizador HF (RoBERTa 3 clases)
 │       ├── train_linear.py         # NB, LogReg, LinearSVC y SGD sobre matrices dispersas
 │       ├── optimize_cv.py          # Optimización CV de los modelos clásicos
-│       ├── eval_hf.py              # Inferencia del pipeline de Hugging Face sobre el test
+│       ├── eval_hf.py              # Inferencia del pipeline zero-shot de Hugging Face sobre el test
+│       ├── finetune_hf.py          # Fine-tuning en GPU de Transformer (cota superior comparativa)
 │       ├── train_dense.py          # RF, XGBoost y MLP optimizados sobre embeddings GloVe
 │       └── evaluate_adversarial.py # Evaluación de todos los modelos sobre el banco adversarial
+├── app/                            # Aplicación web de inferencia en tiempo real
+│   ├── __init__.py
+│   ├── inference.py                # Motor de inferencia congelado, carga perezosa y pesos coef_
+│   └── app.py                      # Interfaz multipestaña Gradio (gr.Blocks), tooltips y Flag MLOps
 ├── .gitignore                      # Exclusión de archivos pesados y entornos locales
 ├── pyproject.toml                  # Especificación de dependencias y configuración Poetry
 ├── poetry.lock                     # Registro determinista de versiones
@@ -198,10 +203,11 @@ y_test = np.load(f"{ENFOQUE}/data/vectorized/y_test.npy")
 
 ## 📦 Distribución de Datasets y Modelos (GitHub Releases)
 
-Los artefactos pesados (dataset crudo, embeddings GloVe y modelos/vectorizadores `.joblib`) **no se suben al historial de Git**, sino como assets adjuntos en **GitHub Releases** del repositorio:
+Los artefactos pesados (dataset crudo, embeddings GloVe, modelos `.joblib` y checkpoint `hf_finetuned`) **no se suben al historial de Git**, sino como assets adjuntos en **GitHub Releases** del repositorio:
 
-* **Durante la semana:** se publican **pre-releases** por bloque de trabajo para compartir datasets base y modelos intermedios con el equipo.
-* **Viernes 20/11:** se publica el **Release consolidado en `main`** con todos los modelos finales listos para la entrega parcial del **23/11**.
+* **`v0.1.0-base-data`:** datasets base (`amazon_reviews_raw` + `glove.6B.100d`).
+* **`v0.2.0-triclase-models`:** vectorizadores y modelos `.joblib` de Triclase.
+* **Checkpoint opcional fine-tuneado:** `triclase/models/hf_finetuned/` (generado al correr `finetune_hf.py` en GPU).
 
 ### Rutas exactas para descomprimir los archivos del Release
 
@@ -264,6 +270,45 @@ Opciones: `--models rf xgb mlp`, `--n-iter 10`, `--search-size 40000`, `--n-jobs
 * **Curvas de aprendizaje** de cada `learning_curve_*.csv` (y la del líder lineal `logreg + tfidf_bigram`, calculada y cacheada la primera vez).
 
 Un bloque nuevo que respete el contrato de nombres aparece en el notebook sin modificar código.
+
+---
+
+## 🚀 Fine-Tuning de Transformer en GPU (Cota Superior Comparativa)
+
+Como extensión comparativa para dimensionar el techo alcanzable frente a los modelos clásicos de la materia, se entrenó `cardiffnlp/twitter-roberta-base-sentiment-latest` sobre el dominio de Amazon (`80.000` reseñas de `train` con split interno 90/10, 2 épocas en `bf16` sobre RTX 3050, sin *peeking* sobre el `test` reservado de 42.000):
+
+```bash
+poetry run python triclase/src/finetune_hf.py --enfoque triclase --model cardiffnlp/twitter-roberta-base-sentiment-latest --train-size 80000 --epochs 2 --batch-size 32 --max-length 160 --lr 2e-5
+```
+
+### Resultados Finales (Triclase — Test 42.000 y Adversarial 30)
+
+| Modelo | Familia | F1-Macro Test | Accuracy Test | F1 Adversarial | Peso / Latencia mediana |
+|---|---|---|---|---|---|
+| `SGD Optimizado` (TF-IDF bigrama) | Clásico lineal | **0.6567** | 0.7212 | 0.5652 | **1.8 MB / ~1.0 ms** |
+| `LogReg Optimizada` (BoW bigrama) | Clásico lineal | 0.6530 | 0.6941 | 0.6213 | **1.5 MB / ~0.4 ms** |
+| `LinearSVC Base` (TF-IDF bigrama) | Clásico lineal | 0.6283 | 0.7100 | **0.6469** | **2.1 MB / ~0.7 ms** |
+| `XGBoost` (GloVe 100d) | Denso / Ensamble | 0.5539 | 0.6538 | 0.2768 | 11.2 MB / ~1.8 ms |
+| `RoBERTa Zero-Shot` (Twitter) | Transformer | 0.6173 | 0.6994 | 0.5794 | 475 MB / ~9.7–24 ms |
+| `RoBERTa Fine-Tuneado` (80k Amazon) | Cota superior | **0.7383** | **0.7718** | **0.7587** | 478.9 MB / ~9.9 ms GPU |
+
+> **Conclusión clave de costo-beneficio:** la adaptación de dominio en RoBERTa suma +12.1 pts en Test y +17.9 pts en Adversarial, pero a costa de ~266× más peso en disco y GPU para entrenamiento/baja latencia. **`SGD Optimizado` captura el 89.0% de esa cota superior en ~1 ms sobre CPU**.
+
+---
+
+## 🌐 Aplicación Web de Inferencia en Tiempo Real (Gradio)
+
+La interfaz productiva está implementada en `app/app.py` (`gr.Blocks`) y `app/inference.py`:
+
+```bash
+poetry run python app/app.py
+# Abrir http://127.0.0.1:7860 (opcional: --share para enlace publico temporal)
+```
+
+* **11 modelos congelados en vivo** (clásicos optimizados/base, ensambles GloVe, RoBERTa Zero-Shot y RoBERTa Fine-Tuneado).
+* **Carga perezosa** (GloVe 100d y un Transformer a la vez en memoria) y **validación temprana de idioma inglés** antes de ejecutar modelos pesados.
+* **Explicabilidad visual:** chips de contribución por palabra/bigrama (`coef_`), pestaña de pesos globales y comparativa cara a cara.
+* **Tooltips semánticos** *on hover* con métricas reales y **botón Flag MLOps** (`.gradio/flagged/log.csv`) para auditar errores, detectar *data drift* y ampliar el banco adversarial sin contaminar los modelos en producción.
 
 ---
 

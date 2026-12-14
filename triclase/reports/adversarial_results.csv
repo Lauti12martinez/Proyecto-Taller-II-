@@ -1,4 +1,5 @@
 model,representation,accuracy,precision_macro,recall_macro,f1_macro
+cardiffnlp/twitter-roberta-base-sentiment-latest,hf_finetuned,0.766667,0.769444,0.775613,0.758686
 linearsvc,tfidf_bigram,0.666667,0.650794,0.650072,0.646886
 logregopt,bowoptlogreg,0.633333,0.635531,0.63961,0.621264
 linearsvc,tfidf_unigram,0.666667,0.785575,0.612915,0.618041
