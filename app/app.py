@@ -493,6 +493,7 @@ def build_app():
                 inputs=[review_input, model_selector],
                 outputs=[result_output, last_label_box],
                 concurrency_limit=1,
+                concurrency_id="inference",
                 show_progress="hidden",
             )
             review_input.submit(
@@ -500,6 +501,7 @@ def build_app():
                 inputs=[review_input, model_selector],
                 outputs=[result_output, last_label_box],
                 concurrency_limit=1,
+                concurrency_id="inference",
                 show_progress="hidden",
                 api_visibility="private",
             )
@@ -508,6 +510,7 @@ def build_app():
                 inputs=[review_input, model_selector],
                 outputs=[result_output, last_label_box],
                 concurrency_limit=1,
+                concurrency_id="inference",
                 show_progress="hidden",
                 api_visibility="private",
             )
@@ -544,6 +547,7 @@ def build_app():
                 inputs=[cmp_input, cmp_models],
                 outputs=[cmp_output],
                 concurrency_limit=1,
+                concurrency_id="inference",
                 show_progress="hidden",
             )
             cmp_input.submit(
@@ -551,6 +555,7 @@ def build_app():
                 inputs=[cmp_input, cmp_models],
                 outputs=[cmp_output],
                 concurrency_limit=1,
+                concurrency_id="inference",
                 show_progress="hidden",
                 api_visibility="private",
             )
@@ -619,6 +624,8 @@ def main():
         theme=build_theme(),
         css=CUSTOM_CSS,
         footer_links=["gradio", "settings"],
+        allowed_paths=[],
+        blocked_paths=[".git", ".env", "triclase/models", "triclase/data", "biclase/models", "biclase/data"],
     )
 
 

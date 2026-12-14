@@ -1,6 +1,7 @@
 import gc
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -52,6 +53,8 @@ _GLOVE_CACHE = None
 
 # Mantiene un unico Transformer activo para cuidar RAM y VRAM al cambiar de modelo.
 _ACTIVE_HF = {"key": None, "tokenizer": None, "model": None, "device": None}
+_HF_LOCK = threading.Lock()
+_GLOVE_LOCK = threading.Lock()
 
 
 def get_available_models(refresh=False):
@@ -140,14 +143,18 @@ def _load_glove_vectors():
     if _GLOVE_CACHE is not None:
         return _GLOVE_CACHE
 
-    vectors = {}
-    with GLOVE_PATH.open("r", encoding="utf-8") as handle:
-        for line in handle:
-            parts = line.rstrip().split(" ")
-            if len(parts) == 101:
-                vectors[parts[0]] = np.asarray(parts[1:], dtype=np.float32)
-    _GLOVE_CACHE = vectors
-    return _GLOVE_CACHE
+    with _GLOVE_LOCK:
+        if _GLOVE_CACHE is not None:
+            return _GLOVE_CACHE
+
+        vectors = {}
+        with GLOVE_PATH.open("r", encoding="utf-8") as handle:
+            for line in handle:
+                parts = line.rstrip().split(" ")
+                if len(parts) == 101:
+                    vectors[parts[0]] = np.asarray(parts[1:], dtype=np.float32)
+        _GLOVE_CACHE = vectors
+        return _GLOVE_CACHE
 
 
 def _release_active_hf():
@@ -260,20 +267,21 @@ def _map_hf_id2label(id2label):
 
 
 def _predict_hf(raw_text, model_id):
-    # Ejecuta inferencia Transformer con AutoModel para soportar RoBERTa y DeBERTa.
-    tokenizer, model, device = _load_hf_model(model_id)
-    encoded = tokenizer(raw_text, return_tensors="pt", truncation=True, max_length=512)
-    encoded = {k: v.to(device) for k, v in encoded.items()}
+    # Ejecuta inferencia Transformer con AutoModel bajo lock para evitar colisiones en GPU.
+    with _HF_LOCK:
+        tokenizer, model, device = _load_hf_model(model_id)
+        encoded = tokenizer(raw_text, return_tensors="pt", truncation=True, max_length=512)
+        encoded = {k: v.to(device) for k, v in encoded.items()}
 
-    with torch.no_grad():
-        logits = model(**encoded).logits[0].detach().cpu().numpy()
+        with torch.no_grad():
+            logits = model(**encoded).logits[0].detach().cpu().numpy()
 
-    raw_probs = _softmax(logits)
-    index_map = _map_hf_id2label(model.config.id2label)
-    ordered = np.zeros(len(CLASS_NAMES), dtype=float)
-    for idx, prob in enumerate(raw_probs):
-        ordered[index_map[idx]] += float(prob)
-    return ordered
+        raw_probs = _softmax(logits)
+        index_map = _map_hf_id2label(model.config.id2label)
+        ordered = np.zeros(len(CLASS_NAMES), dtype=float)
+        for idx, prob in enumerate(raw_probs):
+            ordered[index_map[idx]] += float(prob)
+        return ordered
 
 
 def _embed_glove(clean_text):
