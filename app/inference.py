@@ -203,7 +203,14 @@ def _get_linear_coef(clf):
 def _compute_probs(clf, features):
     # Calcula probabilidades por clase o normaliza margenes de decision si no hay predict_proba.
     if hasattr(clf, "predict_proba"):
-        return clf.predict_proba(features)[0], None
+        probs = clf.predict_proba(features)[0]
+        warning = None
+        if clf.__class__.__name__ == "ComplementNB" and getattr(clf, "norm", False):
+            warning = (
+                "ComplementNB con norm=True normaliza los pesos a escala ~1e-5: el veredicto (argmax) es válido, "
+                "pero predict_proba() queda comprimido en ~33.3% al no estar calibrado."
+            )
+        return probs, warning
     scores = clf.decision_function(features)[0]
     return _softmax(np.asarray(scores, dtype=float)), "Confianza estimada vía softmax de márgenes (SVM sin calibrar)."
 
