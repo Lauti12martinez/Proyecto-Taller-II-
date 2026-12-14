@@ -29,17 +29,17 @@ CLASS_CSS = {
 
 # Descripciones cortas y nivel visual (good, mid, low) mostrados por modelo en el selector.
 MODEL_TOOLTIPS = {
-    "SGD Optimizado · TF-IDF bigrama": ("good", "Campeón en Test (F1-Macro 0.657, CV 0.657) · Adv 0.565 · Probabilidades nativas + coef_"),
+    "SGD Optimizado · TF-IDF bigrama": ("good", "Campeón clásico en Test (F1-Macro 0.657, CV 0.657) · Adv 0.565 · Probabilidades nativas + coef_"),
     "LogReg Optimizada · BoW bigrama": ("good", "Mejor optimizado en Adversarial (F1 0.621) · Test 0.653 · Probabilidades nativas + coef_"),
     "ComplementNB · TF-IDF bigrama": ("good", "Bayesiano optimizado · Test F1 0.641 · Adv 0.552 · Liviano y rápido"),
-    "LinearSVC Calibrado · TF-IDF bigrama": ("mid", "Mayor Accuracy en Test (0.730) · Test F1 0.617 · Adv 0.551 · Calibrado sigmoid"),
-    "LinearSVC Base · TF-IDF bigrama": ("good", "Campeón Adversarial (F1 0.647) · Test F1 0.628 · Margen sin calibración nativa"),
+    "LinearSVC Calibrado · TF-IDF bigrama": ("mid", "Mayor Accuracy clásico (0.730) · Test F1 0.617 · Adv 0.551 · Calibrado isotonic"),
+    "LinearSVC Base · TF-IDF bigrama": ("good", "Campeón Adversarial clásico (F1 0.647) · Test F1 0.628 · Margen sin calibración nativa"),
     "LogReg Base · TF-IDF bigrama": ("good", "Mejor clásico sin optimizar · Test F1 0.640 · Adv 0.552 · Referencia lineal base"),
     "XGBoost · GloVe 100d": ("low", "Mejor modelo denso en Test (F1 0.554) · Adv 0.277 · Embeddings promedio GloVe"),
     "MLP · GloVe 100d": ("low", "Mejor denso en Adversarial (F1 0.376) · Test F1 0.534 · Red neuronal sobre GloVe"),
     "Random Forest · GloVe 100d": ("low", "Ensamble de árboles sobre GloVe · Test F1 0.495 · Adv 0.335"),
     "RoBERTa Zero-Shot (Twitter)": ("mid", "Transformer preentrenado sin fine-tuning · Test F1 0.617 · Adv 0.579 · Texto crudo"),
-    "Transformer Fine-Tuneado (Local)": ("good", "Campeón en Test (F1 0.738, Acc 0.772) · Adv 0.759 · RoBERTa fine-tuneado en Amazon"),
+    "Transformer Fine-Tuneado (Local)": ("good", "Cota superior Transformer (Test F1 0.738, Acc 0.772) · Adv 0.759 · RoBERTa en Amazon"),
 }
 
 CUSTOM_CSS = """
@@ -217,7 +217,7 @@ def _render_result_card(result):
         f"{_render_prob_bars(result['probabilities'])}"
         f"{warning_html}"
         f"<p class='sa-clean'><b>Texto preprocesado:</b> <code>{safe_clean}</code></p>"
-        "<p class='sa-section-label'>Aporte por palabra / bigrama en la predicción:</p>"
+        f"<p class='sa-section-label'>Aporte por palabra / bigrama hacia {html.escape(result['label'])} (+ a favor, − en contra):</p>"
         f"{_render_token_chips(result['token_weights'])}"
         "</div>"
     )
