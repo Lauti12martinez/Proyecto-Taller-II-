@@ -1,0 +1,2 @@
+model,representation,accuracy,precision_macro,recall_macro,f1_macro,cv_f1_mean,cv_f1_std
+cardiffnlp/twitter-roberta-base-sentiment-latest,hf_finetuned,0.771786,0.740224,0.743075,0.738327,,
