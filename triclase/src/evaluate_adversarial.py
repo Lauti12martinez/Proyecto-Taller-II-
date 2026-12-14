@@ -19,28 +19,6 @@ HF_MODELS = {
     "biclase": "distilbert-base-uncased-finetuned-sst-2-english",
 }
 
-# Banco adversarial de respaldo en memoria por si aun no existe el archivo CSV externo.
-FALLBACK_ADVERSARIAL_DATA = [
-    {"text": "This product is not bad at all, I actually like it.", "sentiment": 2},
-    {"text": "I expected it to be terrible, but it works great.", "sentiment": 2},
-    {"text": "Never thought a cheap cable could last this long.", "sentiment": 2},
-    {"text": "Not the best design, yet it gets the job done reliably.", "sentiment": 2},
-    {"text": "I could not be happier with this purchase.", "sentiment": 2},
-    {"text": "The packaging was damaged, however the device itself is amazing.", "sentiment": 2},
-    {"text": "It is okay, nothing special to write home about.", "sentiment": 1},
-    {"text": "The item works as described, neither great nor terrible.", "sentiment": 1},
-    {"text": "Average quality for the price, just acceptable.", "sentiment": 1},
-    {"text": "It arrived on time and does what it is supposed to do.", "sentiment": 1},
-    {"text": "Not terrible, not amazing either, just a standard charger.", "sentiment": 1},
-    {"text": "I have mixed feelings about this keyboard after two weeks.", "sentiment": 1},
-    {"text": "I wanted to love this headphones, but the sound is awful.", "sentiment": 0},
-    {"text": "Not good at all, stopped working after two days.", "sentiment": 0},
-    {"text": "Looks great in photos, unfortunately it feels super cheap.", "sentiment": 0},
-    {"text": "I cannot recommend this to anyone, complete waste of money.", "sentiment": 0},
-    {"text": "Hardly works and customer support never replied.", "sentiment": 0},
-    {"text": "Great, another charger that breaks in less than a week.", "sentiment": 0},
-]
-
 
 def parse_arguments():
     # Lectura del argumento de linea de comandos para seleccionar triclase o biclase.
@@ -70,16 +48,12 @@ def load_preprocess_function(approach):
 
 
 def load_adversarial_dataset(approach):
-    # Carga del CSV adversarial externo o uso del conjunto de respaldo en memoria.
-    if ADVERSARIAL_PATH.exists():
-        print(f"Cargando banco adversarial desde: {ADVERSARIAL_PATH}")
-        df = pd.read_csv(ADVERSARIAL_PATH)
-    else:
-        print(
-            f"[Aviso] No se encontro {ADVERSARIAL_PATH}. "
-            "Usando banco adversarial de respaldo en memoria."
-        )
-        df = pd.DataFrame(FALLBACK_ADVERSARIAL_DATA)
+    # Carga el CSV adversarial oficial desde disco.
+    if not ADVERSARIAL_PATH.exists():
+        raise FileNotFoundError(f"No se encontro el banco adversarial en {ADVERSARIAL_PATH}.")
+
+    print(f"Cargando banco adversarial desde: {ADVERSARIAL_PATH}")
+    df = pd.read_csv(ADVERSARIAL_PATH)
 
     df["text"] = df["text"].fillna("").astype(str)
     df["sentiment"] = df["sentiment"].astype(int)
