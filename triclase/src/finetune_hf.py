@@ -116,12 +116,14 @@ def main():
     vectorized_dir.mkdir(parents=True, exist_ok=True)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_amp = device.type == "cuda"
+    is_cuda = device.type == "cuda"
+    use_amp = is_cuda and "deberta" not in args.model.lower()
     amp_dtype = torch.bfloat16 if (use_amp and torch.cuda.is_bf16_supported()) else torch.float16
-    if use_amp:
+    if is_cuda:
         torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
 
-    print(f">> FINE-TUNING {args.model} ({approach.upper()}) | Dispositivo: {device} | AMP: {amp_dtype if use_amp else 'off'}")
+    print(f">> FINE-TUNING {args.model} ({approach.upper()}) | Dispositivo: {device} | AMP: {amp_dtype if use_amp else 'fp32+tf32'}")
 
     x_train, y_train, x_test, y_test = load_split_texts(approach)
     if 0 < args.train_size < len(y_train):
@@ -141,12 +143,13 @@ def main():
         num_labels=len(class_names),
         id2label=ID2LABEL[approach],
         label2id=LABEL2ID[approach],
+        dtype=torch.float32 if not use_amp else "auto",
     ).to(device)
 
     collate_fn = make_collate_fn(tokenizer, args.max_length)
-    train_loader = DataLoader(ReviewDataset(x_tr, y_tr), batch_size=args.batch_size, shuffle=True, collate_fn=collate_fn, pin_memory=use_amp)
-    val_loader = DataLoader(ReviewDataset(x_val, y_val), batch_size=args.batch_size * 2, shuffle=False, collate_fn=collate_fn, pin_memory=use_amp)
-    test_loader = DataLoader(ReviewDataset(x_test, y_test), batch_size=args.batch_size * 2, shuffle=False, collate_fn=collate_fn, pin_memory=use_amp)
+    train_loader = DataLoader(ReviewDataset(x_tr, y_tr), batch_size=args.batch_size, shuffle=True, collate_fn=collate_fn, pin_memory=is_cuda)
+    val_loader = DataLoader(ReviewDataset(x_val, y_val), batch_size=args.batch_size * 2, shuffle=False, collate_fn=collate_fn, pin_memory=is_cuda)
+    test_loader = DataLoader(ReviewDataset(x_test, y_test), batch_size=args.batch_size * 2, shuffle=False, collate_fn=collate_fn, pin_memory=is_cuda)
 
     weights = compute_class_weight("balanced", classes=np.arange(len(class_names)), y=y_tr)
     criterion = torch.nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32, device=device))
@@ -168,13 +171,19 @@ def main():
 
             with torch.amp.autocast("cuda", enabled=use_amp, dtype=amp_dtype):
                 logits = model(**inputs).logits
-                loss = criterion(logits, labels)
+                loss = criterion(logits.float(), labels)
+
+            loss_val = float(loss.item())
+            if not np.isfinite(loss_val):
+                raise RuntimeError("Loss NaN detectado durante el entrenamiento.")
 
             scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             scaler.step(optimizer)
             scaler.update()
             scheduler.step()
-            total_loss += float(loss.item())
+            total_loss += loss_val
 
         val_pred, val_true = evaluate_model(model, val_loader, device, use_amp, amp_dtype)
         val_f1 = f1_score(val_true, val_pred, average="macro")

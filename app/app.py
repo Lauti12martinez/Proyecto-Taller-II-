@@ -27,6 +27,21 @@ CLASS_CSS = {
     "Positivo": ("sa-pill-pos", "#22c55e"),
 }
 
+# Descripciones cortas y nivel visual (good, mid, low) mostrados por modelo en el selector.
+MODEL_TOOLTIPS = {
+    "SGD Optimizado · TF-IDF bigrama": ("good", "Campeón en Test (F1-Macro 0.657, CV 0.657) · Adv 0.565 · Probabilidades nativas + coef_"),
+    "LogReg Optimizada · BoW bigrama": ("good", "Mejor optimizado en Adversarial (F1 0.621) · Test 0.653 · Probabilidades nativas + coef_"),
+    "ComplementNB · TF-IDF bigrama": ("good", "Bayesiano optimizado · Test F1 0.641 · Adv 0.552 · Liviano y rápido"),
+    "LinearSVC Calibrado · TF-IDF bigrama": ("mid", "Mayor Accuracy en Test (0.730) · Test F1 0.617 · Adv 0.551 · Calibrado sigmoid"),
+    "LinearSVC Base · TF-IDF bigrama": ("good", "Campeón Adversarial (F1 0.647) · Test F1 0.628 · Margen sin calibración nativa"),
+    "LogReg Base · TF-IDF bigrama": ("good", "Mejor clásico sin optimizar · Test F1 0.640 · Adv 0.552 · Referencia lineal base"),
+    "XGBoost · GloVe 100d": ("low", "Mejor modelo denso en Test (F1 0.554) · Adv 0.277 · Embeddings promedio GloVe"),
+    "MLP · GloVe 100d": ("low", "Mejor denso en Adversarial (F1 0.376) · Test F1 0.534 · Red neuronal sobre GloVe"),
+    "Random Forest · GloVe 100d": ("low", "Ensamble de árboles sobre GloVe · Test F1 0.495 · Adv 0.335"),
+    "RoBERTa Zero-Shot (Twitter)": ("mid", "Transformer preentrenado sin fine-tuning · Test F1 0.617 · Adv 0.579 · Texto crudo"),
+    "Transformer Fine-Tuneado (Local)": ("good", "Campeón en Test (F1 0.738, Acc 0.772) · Adv 0.759 · RoBERTa fine-tuneado en Amazon"),
+}
+
 CUSTOM_CSS = """
 .gradio-container { max-width: 1180px !important; margin: 0 auto !important; padding-top: 14px !important; }
 .sa-header { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color-primary); }
@@ -68,11 +83,30 @@ CUSTOM_CSS = """
 .sa-term-row { margin-bottom: 8px; }
 .sa-term-head { display: flex; justify-content: space-between; font-size: 0.86rem; margin-bottom: 3px; color: var(--body-text-color); }
 .sa-term-val { color: var(--body-text-color-subdued); font-variant-numeric: tabular-nums; }
+.sa-radio-grid, .sa-radio-grid .wrap, .sa-radio-pills, .sa-radio-pills .wrap { overflow: visible !important; }
 .sa-radio-grid .wrap { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .sa-radio-pills .wrap { display: flex !important; flex-wrap: wrap; gap: 7px; }
-.sa-radio-grid label, .sa-radio-pills label { user-select: none !important; -webkit-user-select: none !important; cursor: pointer !important; margin: 0 !important; padding: 8px 11px !important; border-radius: 8px !important; border: 1px solid var(--border-color-primary) !important; background: var(--background-fill-secondary) !important; font-size: 0.84rem !important; font-weight: 500 !important; transition: border-color 0.15s ease, background 0.15s ease; }
-.sa-radio-grid label:hover, .sa-radio-pills label:hover { border-color: var(--color-accent, #3b82f6) !important; }
-.sa-radio-grid label.selected, .sa-radio-pills label.selected { border-color: #3b82f6 !important; background: rgba(59, 130, 246, 0.14) !important; font-weight: 600 !important; }
+.sa-radio-grid label, .sa-radio-pills label { position: relative !important; user-select: none !important; -webkit-user-select: none !important; cursor: pointer !important; margin: 0 !important; padding: 8px 11px !important; border-radius: 8px !important; border: 1px solid var(--border-color-primary) !important; background: var(--background-fill-secondary) !important; font-size: 0.84rem !important; font-weight: 500 !important; transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease; }
+.sa-radio-grid label[data-tier="good"], .sa-radio-pills label[data-tier="good"] { border-color: rgba(34, 197, 94, 0.55) !important; }
+.sa-radio-grid label[data-tier="mid"], .sa-radio-pills label[data-tier="mid"] { border-color: rgba(245, 158, 11, 0.55) !important; }
+.sa-radio-grid label[data-tier="low"], .sa-radio-pills label[data-tier="low"] { border-color: rgba(239, 68, 68, 0.55) !important; }
+.sa-radio-grid label:hover, .sa-radio-pills label:hover { border-color: var(--color-accent, #3b82f6) !important; z-index: 30; }
+.sa-radio-grid label[data-tier="good"]:hover, .sa-radio-pills label[data-tier="good"]:hover { border-color: #22c55e !important; }
+.sa-radio-grid label[data-tier="mid"]:hover, .sa-radio-pills label[data-tier="mid"]:hover { border-color: #f59e0b !important; }
+.sa-radio-grid label[data-tier="low"]:hover, .sa-radio-pills label[data-tier="low"]:hover { border-color: #ef4444 !important; }
+.sa-radio-grid label.selected, .sa-radio-pills label.selected { background: rgba(59, 130, 246, 0.16) !important; box-shadow: 0 0 0 1px #3b82f6; font-weight: 600 !important; }
+.sa-radio-grid label[data-tooltip]::after, .sa-radio-pills label[data-tooltip]::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 7px); left: 50%; transform: translateX(-50%) translateY(4px); width: max-content; max-width: 270px; padding: 7px 10px; border-radius: 8px; background: #0f172a; color: #f8fafc; border: 1px solid #334155; font-size: 0.77rem; font-weight: 400; line-height: 1.35; white-space: normal; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28); opacity: 0; pointer-events: none; transition: opacity 0.14s ease, transform 0.14s ease; z-index: 999; }
+.dark .sa-radio-grid label[data-tooltip]::after, .dark .sa-radio-pills label[data-tooltip]::after { background: #1e293b; color: #f1f5f9; border-color: #475569; }
+.sa-radio-grid label[data-tier="good"][data-tooltip]::after, .sa-radio-pills label[data-tier="good"][data-tooltip]::after { border-color: #22c55e; }
+.sa-radio-grid label[data-tier="mid"][data-tooltip]::after, .sa-radio-pills label[data-tier="mid"][data-tooltip]::after { border-color: #f59e0b; }
+.sa-radio-grid label[data-tier="low"][data-tooltip]::after, .sa-radio-pills label[data-tier="low"][data-tooltip]::after { border-color: #ef4444; }
+.sa-radio-grid label:nth-child(odd)[data-tooltip]::after { left: 0; transform: translateY(4px); }
+.sa-radio-grid label:nth-child(even)[data-tooltip]::after { left: auto; right: 0; transform: translateY(4px); }
+.sa-radio-grid label:nth-child(-n+2)[data-tooltip]::after { top: calc(100% + 7px); bottom: auto; transform: translateY(-4px); }
+.sa-radio-pills label[data-tooltip]::after { top: calc(100% + 7px); bottom: auto; transform: translateX(-50%) translateY(-4px); }
+.sa-radio-grid label[data-tooltip]:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
+.sa-radio-grid label:nth-child(odd)[data-tooltip]:hover::after, .sa-radio-grid label:nth-child(even)[data-tooltip]:hover::after { transform: translateY(0); }
+.sa-radio-pills label[data-tooltip]:hover::after { opacity: 1; transform: translateX(-50%) translateY(0); }
 .sa-examples-grid { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; margin-top: 8px; }
 .sa-example-btn { text-align: left !important; justify-content: flex-start !important; font-size: 0.83rem !important; font-weight: 400 !important; padding: 8px 12px !important; white-space: normal !important; height: auto !important; line-height: 1.35 !important; }
 .sa-loading-bar { width: 100%; height: 6px; border-radius: 999px; background: var(--background-fill-secondary); overflow: hidden; margin-top: 12px; position: relative; }
@@ -416,7 +450,7 @@ def build_app():
         gr.HTML(
             "<div class='sa-header'>"
             "<h1>Análisis de Sentimiento Triclase — Strata Analytics</h1>"
-            f"<p>Inferencia en tiempo real sobre {len(model_names)} modelos congelados "
+            f"<p>Inferencia en tiempo real sobre {len(model_names)} modelos entrenados "
             "(reseñas de Amazon en inglés · Negativo, Neutral y Positivo).</p>"
             "</div>"
         )
@@ -548,6 +582,25 @@ def build_app():
                     show_progress="hidden",
                     api_visibility="private",
                 )
+
+        tooltip_js = f"""() => {{
+            const tips = {json.dumps(MODEL_TOOLTIPS, ensure_ascii=False)};
+            const applyTips = () => {{
+                document.querySelectorAll('.sa-radio-grid label, .sa-radio-pills label').forEach((lbl) => {{
+                    const key = lbl.textContent.trim();
+                    const entry = tips[key];
+                    if (entry) {{
+                        const [tier, desc] = entry;
+                        if (lbl.getAttribute('data-tier') !== tier) lbl.setAttribute('data-tier', tier);
+                        if (lbl.getAttribute('data-tooltip') !== desc) lbl.setAttribute('data-tooltip', desc);
+                    }}
+                }});
+            }};
+            applyTips();
+            const observer = new MutationObserver(applyTips);
+            observer.observe(document.body, {{ childList: true, subtree: true }});
+        }}"""
+        demo.load(fn=None, inputs=None, outputs=None, js=tooltip_js, queue=False, api_visibility="private")
 
     return demo
 
